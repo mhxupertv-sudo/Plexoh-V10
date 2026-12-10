@@ -8,6 +8,8 @@
 -keep class org.mozilla.javascript.** { *; }
 -dontwarn org.mozilla.javascript.**
 -dontwarn org.jsoup.**
+-keep class com.google.protobuf.** { *; }
+-dontwarn com.google.protobuf.**
 
 # youtubedl-android & FFmpeg
 -keep class com.yausername.youtubedl_android.** { *; }
@@ -23,6 +25,16 @@
     <init>(...);
 }
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
+
+# Modelos de datos y entidades de Plexoh
+-keep class com.cdgapp.plexoh.data.** { *; }
+-keep class com.cdgapp.plexoh.domain.model.** { *; }
+
+# Interfaces JavaScript del WebView
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+-keepattributes JavascriptInterface
 
 # OkHttp / Okio
 -dontwarn okhttp3.**
