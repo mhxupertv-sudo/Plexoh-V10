@@ -417,7 +417,7 @@ class ShareDownloadActivity : ComponentActivity() {
 
         val byHeight = LinkedHashMap<Int, MediaFormatOption>()
         videoOnlyOptions.forEach { option ->
-            val height = parseResolutionHeight(option)
+            val height = parseResolutionHeight(option) ?: return@forEach
             if (height in ALLOWED_HEIGHTS && !byHeight.containsKey(height)) {
                 byHeight[height] = option
             }
