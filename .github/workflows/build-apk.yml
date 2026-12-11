@@ -25,16 +25,17 @@ jobs:
       - name: Permisos a Gradle
         run: chmod +x ./gradlew
 
-      - name: Compilar APK Release
+      - name: Compilar APK Debug y Release
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew assembleRelease
+          GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx6144m -XX:MaxMetaspaceSize=1024m"
+        run: ./gradlew assembleDebug assembleRelease --no-daemon
 
-      - name: Guardar APK generado
+      - name: Guardar APKs generados
         uses: actions/upload-artifact@v4
         with:
-          name: Plexoh-App-APK
-          path: "**/build/outputs/apk/release/*.apk"
+          name: Plexoh-App-APKs
+          path: "**/build/outputs/apk/**/*.apk"
           if-no-files-found: error
