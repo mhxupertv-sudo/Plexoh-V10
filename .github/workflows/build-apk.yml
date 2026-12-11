@@ -1,4 +1,4 @@
-name: Compilar APK Plexoh
+name: Compilar APK Plexoh Debug-Release
 
 on:
   push:
@@ -19,12 +19,22 @@ jobs:
           java-version: '21'
           distribution: 'jetbrains'
 
-      - name: Compilar APK Debug
-        run: ./gradlew assembleDebug
+      - name: Decodificar Keystore
+        run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > app/cdg.jks
+
+      - name: Permisos a Gradle
+        run: chmod +x ./gradlew
+
+      - name: Compilar APK Release
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew assembleRelease
 
       - name: Guardar APK generado
         uses: actions/upload-artifact@v4
         with:
           name: Plexoh-App-APK
-          path: "**/build/outputs/apk/**/*.apk"
+          path: "**/build/outputs/apk/release/*.apk"
           if-no-files-found: error
