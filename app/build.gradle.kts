@@ -8,7 +8,6 @@ plugins {
     alias(libs.plugins.ktlint)
     alias(libs.plugins.kover)
     alias(libs.plugins.dependency.analysis)
-
 }
 
 android {
@@ -32,6 +31,12 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        create("release") {
+            storeFile = file("cdg.jks")
+            storePassword = System.getenv("KEYSTORE_PASSWORD") ?: ""
+            keyAlias = System.getenv("KEY_ALIAS") ?: ""
+            keyPassword = System.getenv("KEY_PASSWORD") ?: ""
+        }
     }
 
     buildTypes {
@@ -41,6 +46,9 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            if (file("cdg.jks").exists()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -170,3 +178,4 @@ dependencies {
     testImplementation(libs.robolectric)
     debugImplementation(libs.androidx.ui.tooling)
 }
+
