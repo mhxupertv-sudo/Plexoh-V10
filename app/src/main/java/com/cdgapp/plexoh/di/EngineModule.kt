@@ -5,7 +5,7 @@ import com.cdgapp.plexoh.data.engines.ytdlp.YoutubeDLMediaEngine
 import com.cdgapp.plexoh.data.repository.RoomLibraryRepository
 import com.cdgapp.plexoh.data.shield.RealShieldFilterProvider
 import com.cdgapp.plexoh.data.sniffer.RealStreamSnifferEngine
-import com.cdgapp.plexoh.data.stub.StubScreencastProvider
+import com.cdgapp.plexoh.data.cast.GoogleDlnaScreencastProvider
 import com.cdgapp.plexoh.domain.contracts.LibraryRepository
 import com.cdgapp.plexoh.domain.contracts.MediaExtractorEngine
 import com.cdgapp.plexoh.domain.contracts.MediaProcessorEngine
@@ -45,7 +45,7 @@ abstract class EngineModule {
 
     @Binds
     @Singleton
-    abstract fun bindScreencastProvider(impl: StubScreencastProvider): ScreencastProvider
+    abstract fun bindScreencastProvider(impl: GoogleDlnaScreencastProvider): ScreencastProvider
 
     @Binds
     @Singleton

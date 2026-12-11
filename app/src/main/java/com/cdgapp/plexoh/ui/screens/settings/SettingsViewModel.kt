@@ -119,6 +119,8 @@ class SettingsViewModel @Inject constructor(
     fun setWifiOnlyDownloads(enabled: Boolean) = preferences.setWifiOnlyDownloads(enabled)
     fun setYouTubeEngine(pref: YouTubeEnginePreference) = preferences.setYouTubeEngine(pref)
     fun setVideoPlayerEngine(engine: VideoPlayerEngine) = preferences.setVideoPlayerEngine(engine)
+    fun setCastProtocolPreference(pref: CastProtocolPreference) =
+        preferences.setCastProtocolPreference(pref)
     fun setYtdlpChannel(channel: String) {
         preferences.setYtdlpChannel(channel)
         preferences.recordUpdateCheckTimestamp(0L)

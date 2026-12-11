@@ -19,7 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -76,7 +75,7 @@ fun YouTubeHubOptionsSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = PlexohColors.SurfaceCard,
-        contentColor = Color.White
+        contentColor = MaterialTheme.colorScheme.onSurface
     ) {
         Column(
             modifier = Modifier
@@ -101,7 +100,7 @@ fun YouTubeHubOptionsSheet(
                     Text(
                         text = "Opciones de reproducción",
                         style = MaterialTheme.typography.titleMedium,
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
@@ -113,7 +112,11 @@ fun YouTubeHubOptionsSheet(
                     )
                 }
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Cerrar", tint = Color.White)
+                    Icon(
+                        Icons.Rounded.Close,
+                        contentDescription = "Cerrar",
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
                 }
             }
 
@@ -188,7 +191,7 @@ fun YouTubeHubOptionsSheet(
                                     Text(
                                         text = track.displayName,
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = Color.White,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
                                     )
                                     val details = listOfNotNull(
@@ -271,7 +274,7 @@ fun YouTubeHubOptionsSheet(
                                 selectedContainerColor = PlexohColors.ElectricCyan,
                                 selectedLabelColor = PlexohColors.OnCyan,
                                 containerColor = PlexohColors.SurfaceElevated,
-                                labelColor = Color.White
+                                labelColor = MaterialTheme.colorScheme.onSurface
                             )
                         )
                     }
@@ -289,7 +292,11 @@ fun YouTubeHubOptionsSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(Icons.Rounded.ClosedCaption, contentDescription = null, tint = PlexohColors.ElectricCyan)
-                    Text("Subtítulos (CC)", style = MaterialTheme.typography.titleSmall, color = Color.White)
+                    Text(
+                        "Subtítulos (CC)",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                 }
                 Switch(
                     checked = subtitlesEnabled,
@@ -319,7 +326,7 @@ fun YouTubeHubOptionsSheet(
                                 selectedContainerColor = PlexohColors.ElectricCyan,
                                 selectedLabelColor = PlexohColors.OnCyan,
                                 containerColor = PlexohColors.SurfaceElevated,
-                                labelColor = Color.White
+                                labelColor = MaterialTheme.colorScheme.onSurface
                             )
                         )
                     }
@@ -348,7 +355,7 @@ fun YouTubeHubOptionsSheet(
                             selectedContainerColor = PlexohColors.ElectricCyan,
                             selectedLabelColor = PlexohColors.OnCyan,
                             containerColor = PlexohColors.SurfaceElevated,
-                            labelColor = Color.White
+                            labelColor = MaterialTheme.colorScheme.onSurface
                         )
                     )
                 }
@@ -373,7 +380,7 @@ fun YouTubeHubOptionsSheet(
                             selectedContainerColor = PlexohColors.ElectricCyan,
                             selectedLabelColor = PlexohColors.OnCyan,
                             containerColor = PlexohColors.SurfaceElevated,
-                            labelColor = Color.White
+                            labelColor = MaterialTheme.colorScheme.onSurface
                         )
                     )
                     FilterChip(
@@ -387,7 +394,7 @@ fun YouTubeHubOptionsSheet(
                             selectedContainerColor = PlexohColors.ElectricCyan,
                             selectedLabelColor = PlexohColors.OnCyan,
                             containerColor = PlexohColors.SurfaceElevated,
-                            labelColor = Color.White
+                            labelColor = MaterialTheme.colorScheme.onSurface
                         )
                     )
                 }
@@ -490,7 +497,7 @@ private fun OptionSwitchItem(
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
-            color = Color.White,
+            color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier
                 .weight(1f)
                 .padding(end = 8.dp)
@@ -518,7 +525,7 @@ private fun OptionSectionHeader(
         Text(
             text = title,
             style = MaterialTheme.typography.titleSmall,
-            color = Color.White,
+            color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f)
         )
         Text(

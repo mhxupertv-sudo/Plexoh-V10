@@ -1,5 +1,7 @@
 package com.cdgapp.plexoh.ui.screens.library
 
+import android.content.Context
+import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModel
@@ -7,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.util.UnstableApi
 import com.cdgapp.plexoh.data.local.HeaderJsonCodec
 import com.cdgapp.plexoh.data.local.WatchLaterDao
+import com.cdgapp.plexoh.data.local.WatchLaterEntity
 import com.cdgapp.plexoh.data.playback.MusicPlaybackController
 import com.cdgapp.plexoh.data.playback.MusicPlaybackSourceKind
 import com.cdgapp.plexoh.data.preferences.PlexohPreferences
@@ -27,6 +30,7 @@ import com.cdgapp.plexoh.security.BiometricAuthHelper
 import com.cdgapp.plexoh.ui.state.PlexohActivityCoordinator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -129,6 +133,15 @@ class LibraryViewModel @OptIn(UnstableApi::class) @Inject constructor(
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
+    private val _selectedItemIds = MutableStateFlow<Set<String>>(emptySet())
+    val selectedItemIds: StateFlow<Set<String>> = _selectedItemIds.asStateFlow()
+
+    private val _isSelectionMode = MutableStateFlow(false)
+    val isSelectionMode: StateFlow<Boolean> = _isSelectionMode.asStateFlow()
+
+    private val _libraryFeedback = MutableStateFlow<String?>(null)
+    val libraryFeedback: StateFlow<String?> = _libraryFeedback.asStateFlow()
+
     private val _storageSyncResult = MutableStateFlow<StorageSyncResult?>(null)
     val storageSyncResult: StateFlow<StorageSyncResult?> = _storageSyncResult.asStateFlow()
 
@@ -155,6 +168,122 @@ class LibraryViewModel @OptIn(UnstableApi::class) @Inject constructor(
 
     fun onSearchQueryChange(query: String) {
         _searchQuery.value = query
+    }
+
+    fun setSelectionMode(enabled: Boolean) {
+        _isSelectionMode.value = enabled
+        if (!enabled) _selectedItemIds.value = emptySet()
+    }
+
+    fun toggleItemSelection(itemId: String) {
+        _isSelectionMode.value = true
+        _selectedItemIds.value = _selectedItemIds.value.toMutableSet().apply {
+            if (!add(itemId)) remove(itemId)
+        }
+    }
+
+    fun toggleSelectAll(itemIds: List<String>) {
+        val visibleIds = itemIds.toSet()
+        val selected = _selectedItemIds.value
+        _selectedItemIds.value = if (visibleIds.isNotEmpty() && selected.containsAll(visibleIds)) {
+            selected - visibleIds
+        } else {
+            selected + visibleIds
+        }
+        _isSelectionMode.value = _selectedItemIds.value.isNotEmpty()
+    }
+
+    fun clearLibraryFeedback() {
+        _libraryFeedback.value = null
+    }
+
+    fun deleteSelectedItems() {
+        val ids = _selectedItemIds.value.toList()
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            try {
+                val count = libraryRepository.deleteCompletedItems(ids)
+                _selectedItemIds.value = emptySet()
+                _isSelectionMode.value = false
+                _libraryFeedback.value = "Se eliminaron $count archivo(s) de la biblioteca."
+            } catch (error: Exception) {
+                _libraryFeedback.value = error.message ?: "No se pudieron eliminar los archivos seleccionados."
+            }
+        }
+    }
+
+    fun saveSelectedToPlaylist(playlistName: String) {
+        val cleanName = playlistName.trim()
+        val selected = completedItems.value.filter {
+            it.id in _selectedItemIds.value && LibraryFilterHelpers.isVideoItem(it)
+        }
+        if (cleanName.isBlank() || selected.isEmpty()) return
+        viewModelScope.launch {
+            try {
+                watchLaterDao.upsertAll(
+                    selected.map { item ->
+                        WatchLaterEntity(
+                            id = UUID.randomUUID().toString(),
+                            title = item.title,
+                            streamUrl = item.filePath.ifBlank { item.sourceUrl },
+                            pageUrl = "",
+                            protocol = item.resolutionOrCodec,
+                            resolution = item.resolutionOrCodec,
+                            playlistName = cleanName,
+                            platform = "LOCAL_LIBRARY",
+                            durationSeconds = item.durationSeconds
+                        )
+                    }
+                )
+                _selectedItemIds.value = emptySet()
+                _isSelectionMode.value = false
+                _libraryFeedback.value = "${selected.size} video(s) agregados a «$cleanName»."
+            } catch (error: Exception) {
+                _libraryFeedback.value = error.message ?: "No se pudieron agregar los videos a la lista."
+            }
+        }
+    }
+
+    fun exportSelectedToUri(context: Context, uri: Uri, playlistName: String, asM3u8: Boolean) {
+        val selected = completedItems.value.filter {
+            it.id in _selectedItemIds.value && LibraryFilterHelpers.isVideoItem(it)
+        }
+        if (selected.isEmpty()) {
+            _libraryFeedback.value = "Selecciona al menos un video para exportar."
+            return
+        }
+        viewModelScope.launch {
+            try {
+                val safeName = playlistName
+                    .replace("\r", " ")
+                    .replace("\n", " ")
+                    .trim()
+                val content = buildString {
+                    if (asM3u8) appendLine("#EXTM3U")
+                    selected.forEach { item ->
+                        val cleanTitle = item.title.replace("\r", " ").replace("\n", " ").trim()
+                        val cleanPath = item.filePath.ifBlank { item.sourceUrl }
+                            .replace("\r", "")
+                            .replace("\n", "")
+                            .trim()
+                        if (asM3u8) {
+                            appendLine("#EXTINF:${item.durationSeconds.takeIf { it > 0L } ?: -1},$cleanTitle")
+                        }
+                        appendLine(cleanPath)
+                    }
+                }
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val output = context.contentResolver.openOutputStream(uri)
+                        ?: error("No se pudo abrir el destino de exportación")
+                    output.bufferedWriter(Charsets.UTF_8).use { it.write(content) }
+                }
+                _selectedItemIds.value = emptySet()
+                _isSelectionMode.value = false
+                _libraryFeedback.value = "Lista «$safeName» exportada correctamente."
+            } catch (error: Exception) {
+                _libraryFeedback.value = error.message ?: "No se pudo exportar la lista."
+            }
+        }
     }
 
     fun pauseDownload(downloadId: String) {

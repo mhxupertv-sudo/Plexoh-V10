@@ -27,6 +27,9 @@ interface DownloadDao {
     @Query("SELECT * FROM download_items WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): DownloadItemEntity?
 
+    @Query("SELECT * FROM download_items WHERE id IN (:ids)")
+    suspend fun getByIds(ids: List<String>): List<DownloadItemEntity>
+
     @Query(
         "SELECT DISTINCT sourceUrl FROM download_items WHERE status IN ('COMPLETED', 'QUEUED', 'DOWNLOADING') AND sourceUrl IN (:urls)"
     )

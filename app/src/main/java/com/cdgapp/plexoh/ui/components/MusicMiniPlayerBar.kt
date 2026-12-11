@@ -196,12 +196,12 @@ private fun MusicMiniSeekBar(
             ) {
                 val radius = CornerRadius(size.height / 2f, size.height / 2f)
                 drawRoundRect(
-                    color = Color.White.copy(alpha = 0.22f),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f),
                     cornerRadius = radius
                 )
                 if (bufferedFraction > 0f) {
                     drawRoundRect(
-                        color = Color.White.copy(alpha = 0.58f),
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.58f),
                         size = Size(width = size.width * bufferedFraction, height = size.height),
                         cornerRadius = radius
                     )

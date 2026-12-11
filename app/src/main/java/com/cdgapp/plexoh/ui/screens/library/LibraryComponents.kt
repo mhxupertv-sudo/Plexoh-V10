@@ -1,7 +1,9 @@
 package com.cdgapp.plexoh.ui.screens.library
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -463,7 +465,15 @@ private fun formatDownloadBytes(bytes: Long): String {
 }
 
 @Composable
-internal fun LibraryItemCard(item: LibraryItem, onClick: () -> Unit) {
+@OptIn(ExperimentalFoundationApi::class)
+internal fun LibraryItemCard(
+    item: LibraryItem,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit = onClick,
+    onCast: () -> Unit = {},
+    selectionMode: Boolean = false,
+    selected: Boolean = false
+) {
     val icon = when {
         LibraryFilterHelpers.isImageItem(item) -> Icons.Rounded.Image
         LibraryFilterHelpers.isAudioItem(item) -> Icons.Rounded.AudioFile
@@ -476,11 +486,18 @@ internal fun LibraryItemCard(item: LibraryItem, onClick: () -> Unit) {
         colors = CardDefaults.cardColors(containerColor = PlexohColors.SurfaceCard),
         border = BorderStroke(
             1.dp,
-            if (item.isFileAvailable) PlexohColors.BorderSubtle else PlexohColors.Error.copy(alpha = 0.45f)
+            when {
+                selected -> PlexohColors.ElectricCyan
+                item.isFileAvailable -> PlexohColors.BorderSubtle
+                else -> PlexohColors.Error.copy(alpha = 0.45f)
+            }
         ),
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
     ) {
         Row(
             modifier = Modifier
@@ -518,12 +535,12 @@ internal fun LibraryItemCard(item: LibraryItem, onClick: () -> Unit) {
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(4.dp)
-                            .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(4.dp))
+                            .background(MaterialTheme.colorScheme.inverseSurface, RoundedCornerShape(4.dp))
                             .padding(horizontal = 4.dp, vertical = 2.dp)
                     ) {
                         Text(
                             text = formatDuration(item.durationSeconds),
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.inverseOnSurface,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -577,12 +594,31 @@ internal fun LibraryItemCard(item: LibraryItem, onClick: () -> Unit) {
                 }
             }
 
-            Icon(
-                imageVector = Icons.Rounded.PlayCircleFilled,
-                contentDescription = "Reproducir",
-                tint = PlexohColors.ElectricCyan,
-                modifier = Modifier.size(28.dp)
-            )
+            if (selectionMode) {
+                Checkbox(
+                    checked = selected,
+                    onCheckedChange = { onClick() },
+                    colors = CheckboxDefaults.colors(checkedColor = PlexohColors.ElectricCyan)
+                )
+            } else {
+                IconButton(
+                    onClick = onCast,
+                    enabled = item.isFileAvailable && LibraryFilterHelpers.isVideoItem(item),
+                    modifier = Modifier.testTag("library_item_cast_${item.id}")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Cast,
+                        contentDescription = "Transmitir a TV",
+                        tint = if (item.isFileAvailable) PlexohColors.ElectricCyan else PlexohColors.TextSecondary
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Rounded.PlayCircleFilled,
+                    contentDescription = "Reproducir",
+                    tint = PlexohColors.ElectricCyan,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
         }
     }
 }

@@ -18,6 +18,13 @@ data class PendingYouTubeHubLaunch(
     val requestId: Long = System.nanoTime()
 )
 
+data class PendingScreencastRequest(
+    val streamUrl: String,
+    val title: String,
+    val mimeType: String,
+    val headers: Map<String, String> = emptyMap()
+)
+
 data class ActiveVideoRequest(
     val item: LibraryItem,
     val headers: Map<String, String> = emptyMap(),
@@ -49,6 +56,10 @@ class PlexohActivityCoordinator @Inject constructor(
 
     private val _activeVideoRequest = MutableStateFlow<ActiveVideoRequest?>(null)
     val activeVideoRequest: StateFlow<ActiveVideoRequest?> = _activeVideoRequest.asStateFlow()
+
+    private val _pendingScreencastRequest = MutableStateFlow<PendingScreencastRequest?>(null)
+    val pendingScreencastRequest: StateFlow<PendingScreencastRequest?> =
+        _pendingScreencastRequest.asStateFlow()
 
     private val _biometricUnlocked = MutableStateFlow(false)
     val biometricUnlocked: StateFlow<Boolean> = _biometricUnlocked.asStateFlow()
@@ -140,6 +151,24 @@ class PlexohActivityCoordinator @Inject constructor(
     fun hideVideoPlayer() {
         _activeVideoRequest.value = null
         _canEnterPipOnLeave.value = false
+    }
+
+    fun requestScreencast(
+        streamUrl: String,
+        title: String,
+        mimeType: String,
+        headers: Map<String, String> = emptyMap()
+    ) {
+        _pendingScreencastRequest.value = PendingScreencastRequest(
+            streamUrl = streamUrl,
+            title = title,
+            mimeType = mimeType,
+            headers = headers
+        )
+    }
+
+    fun dismissScreencastPicker() {
+        _pendingScreencastRequest.value = null
     }
 
     fun markMedia3CodecFallback(itemId: String) {

@@ -67,6 +67,7 @@ import com.cdgapp.plexoh.data.preferences.PlexohPreferences
 import com.cdgapp.plexoh.data.preferences.YouTubeHubSettings
 import com.cdgapp.plexoh.data.preferences.YouTubeHubSettingsStore
 import com.cdgapp.plexoh.domain.contracts.LibraryRepository
+import com.cdgapp.plexoh.domain.contracts.ScreencastProvider
 import com.cdgapp.plexoh.domain.contracts.StreamSnifferEngine
 import com.cdgapp.plexoh.domain.model.AudioQualityFormat
 import com.cdgapp.plexoh.domain.model.BiometricLockMode
@@ -75,6 +76,7 @@ import com.cdgapp.plexoh.domain.model.MediaFormatOption
 import com.cdgapp.plexoh.domain.model.MediaMetadata
 import com.cdgapp.plexoh.security.BiometricAuthHelper
 import com.cdgapp.plexoh.ui.components.FirstRunSetupDialog
+import com.cdgapp.plexoh.ui.components.CastPickerSheet
 import com.cdgapp.plexoh.ui.components.FullMusicPlayerSheet
 import com.cdgapp.plexoh.ui.components.LibraryUpdatesPromptDialog
 import com.cdgapp.plexoh.ui.components.MusicMiniPlayerBar
@@ -113,7 +115,8 @@ class AppShellViewModel @Inject constructor(
     val activityCoordinator: PlexohActivityCoordinator,
     val captureQueueRepository: CaptureQueueRepository,
     val biometricAuthHelper: BiometricAuthHelper,
-    val mediaCache: PlexohMediaCache
+    val mediaCache: PlexohMediaCache,
+    val screencastProvider: ScreencastProvider
 ) : ViewModel() {
     fun enqueueMusicDownload(track: MediaMetadata, format: AudioQualityFormat) {
         libraryRepository.enqueueDownload(
@@ -181,6 +184,8 @@ fun PlexohApp(shellViewModel: AppShellViewModel = hiltViewModel()) {
         .collectAsStateWithLifecycle(initialValue = YouTubeHubSettings())
     val isInPipMode by shellViewModel.activityCoordinator.isInPipMode.collectAsStateWithLifecycle()
     val activeVideoRequest by shellViewModel.activityCoordinator.activeVideoRequest.collectAsStateWithLifecycle()
+    val pendingScreencastRequest by shellViewModel.activityCoordinator.pendingScreencastRequest
+        .collectAsStateWithLifecycle()
     val pendingRoute by shellViewModel.activityCoordinator.pendingRoute.collectAsStateWithLifecycle()
     val biometricUnlocked by shellViewModel.activityCoordinator.biometricUnlocked.collectAsStateWithLifecycle()
     val openFullMusicPlayerCounter by shellViewModel.activityCoordinator.openFullMusicPlayerCounter.collectAsStateWithLifecycle()
@@ -374,6 +379,13 @@ fun PlexohApp(shellViewModel: AppShellViewModel = hiltViewModel()) {
                                             pendingBrowserQuery = query
                                             navigateToTab(TopLevelTab.Browser.route)
                                         },
+                                        onOpenCastPicker = {
+                                            shellViewModel.activityCoordinator.requestScreencast(
+                                                streamUrl = "",
+                                                title = "Plexoh",
+                                                mimeType = "video/mp4"
+                                            )
+                                        },
                                         onOpenFullMusicPlayer = { showFullMusicPlayer = true },
                                         modifier = Modifier.padding(innerPadding)
                                     )
@@ -468,6 +480,13 @@ fun PlexohApp(shellViewModel: AppShellViewModel = hiltViewModel()) {
                                         pendingBrowserQuery = query
                                         navigateToTab(TopLevelTab.Browser.route)
                                     },
+                                    onOpenCastPicker = {
+                                        shellViewModel.activityCoordinator.requestScreencast(
+                                            streamUrl = "",
+                                            title = "Plexoh",
+                                            mimeType = "video/mp4"
+                                        )
+                                    },
                                     onOpenFullMusicPlayer = { showFullMusicPlayer = true },
                                     modifier = Modifier.padding(innerPadding)
                                 )
@@ -522,6 +541,21 @@ fun PlexohApp(shellViewModel: AppShellViewModel = hiltViewModel()) {
                             preferredEngine = settings.videoPlayerEngine
                         )
                     }
+                    val castRequest = pendingScreencastRequest
+                    if (castRequest != null && !isInPipMode) {
+                        CastPickerSheet(
+                            streamUrl = castRequest.streamUrl,
+                            title = castRequest.title,
+                            mimeType = castRequest.mimeType,
+                            headers = castRequest.headers,
+                            protocolPreference = settings.castProtocolPreference,
+                            provider = shellViewModel.screencastProvider,
+                            onError = { message ->
+                                scope.launch { snackbarHostState.showSnackbar(message) }
+                            },
+                            onDismiss = shellViewModel.activityCoordinator::dismissScreencastPicker
+                        )
+                    }
                 }
             }
         }
@@ -555,6 +589,7 @@ private fun PlexohNavHost(
     pendingBrowserQuery: String?,
     onConsumeBrowserQuery: () -> Unit,
     onRequestBrowserNavigation: (String) -> Unit,
+    onOpenCastPicker: () -> Unit,
     onOpenFullMusicPlayer: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -575,6 +610,7 @@ private fun PlexohNavHost(
                 onOpenFullMusicPlayer = onOpenFullMusicPlayer,
                 onOpenCaptureQueue = { navController.navigate(CaptureModeService.ROUTE_CAPTURE_QUEUE) },
                 onOpenBrowserSearch = onRequestBrowserNavigation,
+                onOpenCastPicker = onOpenCastPicker,
                 onOpenShieldSettings = { navController.navigate(ROUTE_SHIELD_ENGINES) },
                 onOpenSettings = { navController.navigate(ROUTE_SETTINGS) }
             )

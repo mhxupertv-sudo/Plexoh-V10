@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Environment
 import android.os.StatFs
+import android.provider.MediaStore
 import androidx.room.withTransaction
 import androidx.work.*
 import coil.annotation.ExperimentalCoilApi
@@ -272,6 +273,44 @@ class RoomLibraryRepository @Inject constructor(
             workManager.cancelAllWorkByTag("plexoh_dl_$downloadId")
             runCatching { YoutubeDL.getInstance().destroyProcessById(downloadId) }
         }
+    }
+
+    override suspend fun deleteCompletedItems(itemIds: List<String>): Int = withContext(Dispatchers.IO) {
+        val ids = itemIds.distinct().filter { it.isNotBlank() }
+        if (ids.isEmpty()) return@withContext 0
+        val completed = downloadDao.getByIds(ids)
+            .filter { it.status == MediaDownloadWorker.STATUS_COMPLETED }
+        var deletedCount = 0
+        for (entity in completed) {
+            val path = entity.localFilePath?.trim().orEmpty()
+            if (path.isNotBlank()) deleteOwnedLibraryFile(path)
+            downloadDao.deleteById(entity.id)
+            deletedCount++
+        }
+        deletedCount
+    }
+
+    private fun deleteOwnedLibraryFile(path: String) {
+        val uri = Uri.parse(path)
+        if (uri.scheme.equals("content", ignoreCase = true)) {
+            require(uri.authority == MediaStore.AUTHORITY) {
+                "No se eliminará una URI externa no administrada por MediaStore"
+            }
+            val deleted = context.contentResolver.delete(uri, null, null)
+            check(deleted > 0) { "MediaStore no pudo eliminar el archivo seleccionado" }
+            return
+        }
+
+        val rawPath = if (uri.scheme.equals("file", ignoreCase = true)) uri.path.orEmpty() else path
+        val file = File(rawPath).canonicalFile
+        val ownedRoots = listOfNotNull(
+            context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
+            context.filesDir
+        ).map { it.canonicalFile.path.trimEnd(File.separatorChar) + File.separator }
+        require(ownedRoots.any { file.path.startsWith(it) }) {
+            "El archivo no está en una carpeta administrada por Plexoh"
+        }
+        check(!file.exists() || file.delete()) { "No se pudo eliminar ${file.name}" }
     }
 
     override suspend fun verifyAndSyncLocalStorage(pruneMissing: Boolean): StorageSyncResult = withContext(Dispatchers.IO) {

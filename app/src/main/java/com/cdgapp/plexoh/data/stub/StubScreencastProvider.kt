@@ -2,6 +2,7 @@ package com.cdgapp.plexoh.data.stub
 
 import com.cdgapp.plexoh.domain.contracts.ScreencastProvider
 import com.cdgapp.plexoh.domain.model.ScreencastState
+import com.cdgapp.plexoh.domain.model.ScreencastDevice
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,6 +16,8 @@ class StubScreencastProvider @Inject constructor() : ScreencastProvider {
 
     private val _castState = MutableStateFlow<ScreencastState>(ScreencastState.Disabled)
     override val castState: StateFlow<ScreencastState> = _castState.asStateFlow()
+    override val discoveredDlnaDevices: StateFlow<List<ScreencastDevice>> =
+        MutableStateFlow(emptyList()).asStateFlow()
 
     override suspend fun startDiscovery(): Result<Unit> =
         Result.failure(UnsupportedOperationException("Screencast estará disponible próximamente"))
@@ -23,6 +26,15 @@ class StubScreencastProvider @Inject constructor() : ScreencastProvider {
 
     override suspend fun castMedia(streamUrl: String, title: String): Result<Unit> =
         Result.failure(UnsupportedOperationException("Screencast desactivado por Feature Flag"))
+
+    override suspend fun castToDlnaDevice(
+        deviceId: String,
+        streamUrl: String,
+        title: String,
+        mimeType: String
+    ): Result<Unit> = Result.failure(UnsupportedOperationException("Screencast desactivado por Feature Flag"))
+
+    override suspend fun cancelPendingCast() = Unit
 
     override suspend fun disconnect() = Unit
 }

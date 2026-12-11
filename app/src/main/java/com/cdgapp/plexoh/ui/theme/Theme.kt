@@ -46,6 +46,7 @@ data class PlexohColorPalette(
     val accent: Color = PlexohBaseColors.ElectricCyan,
     val accentContainer: Color = PlexohBaseColors.ElectricCyanContainer,
     val onAccent: Color = PlexohBaseColors.OnCyan,
+    val onError: Color = Color(0xFFFFFFFF),
     val textPrimary: Color = PlexohBaseColors.TextPrimary,
     val textSecondary: Color = PlexohBaseColors.TextSecondary,
     val success: Color = PlexohBaseColors.Success,
@@ -308,14 +309,15 @@ private fun paletteForAccent(accent: ThemeAccentOption): PlexohColorPalette {
             surfaceCard = Color(0xFFFFFFFF),
             surfaceElevated = Color(0xFFE6ECF4),
             borderSubtle = Color(0xFF64748B),
-            accent = accentColor,
-            accentContainer = accentColor.copy(alpha = 0.14f),
+            accent = Color(0xFF0047B8),
+            accentContainer = Color(0xFF0047B8).copy(alpha = 0.14f),
             onAccent = Color(0xFFFFFFFF),
             textPrimary = Color(0xFF0B1219),
             textSecondary = Color(0xFF334155),
             success = Color(0xFF0B7A3B),
             warning = Color(0xFFB45309),
-            error = Color(0xFFC62828),
+            error = Color(0xFF8F0000),
+            onError = Color(0xFFFFFFFF),
             cyberViolet = Color(0xFF6D28D9),
             cyberVioletContainer = Color(0x1F6D28D9)
         )
@@ -422,7 +424,7 @@ fun PlexohTheme(
             primaryContainer = palette.accentContainer,
             onPrimaryContainer = palette.accent,
             secondary = palette.cyberViolet,
-            onSecondary = Color.White,
+            onSecondary = palette.onAccent,
             background = palette.background,
             onBackground = palette.textPrimary,
             surface = palette.surfaceCard,
@@ -431,7 +433,7 @@ fun PlexohTheme(
             onSurfaceVariant = palette.textSecondary,
             outline = palette.borderSubtle,
             error = palette.error,
-            onError = Color.White
+            onError = palette.onError
         )
     } else {
         darkColorScheme(
@@ -449,7 +451,7 @@ fun PlexohTheme(
             onSurfaceVariant = palette.textSecondary,
             outline = palette.borderSubtle,
             error = palette.error,
-            onError = Color.White
+            onError = palette.onError
         )
     }
 

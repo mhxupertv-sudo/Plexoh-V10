@@ -170,6 +170,7 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.coil.compose)
     implementation(libs.libvlc.all)
+    implementation(libs.google.cast.framework)
     coreLibraryDesugaring(libs.desugar.jdk.libs.nio)
 
     runtimeOnly(libs.kotlinx.coroutines.android)

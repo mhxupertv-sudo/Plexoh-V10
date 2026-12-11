@@ -1,5 +1,7 @@
 package com.cdgapp.plexoh.ui.screens.library
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -24,6 +26,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Cast
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.PlaylistAdd
+import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.PlaylistPlay
@@ -31,6 +37,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -50,6 +57,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -72,7 +80,9 @@ import com.cdgapp.plexoh.domain.model.LibrarySortOrder
 import com.cdgapp.plexoh.domain.model.MediaCategory
 import com.cdgapp.plexoh.domain.model.PlatformFilter
 import com.cdgapp.plexoh.domain.model.WatchLaterItem
+import com.cdgapp.plexoh.data.playback.MediaMimeResolver
 import com.cdgapp.plexoh.ui.components.MediaPlayerDialog
+import com.cdgapp.plexoh.ui.state.LocalActivityCoordinator
 import com.cdgapp.plexoh.ui.theme.PlexohColors
 import kotlinx.coroutines.launch
 
@@ -97,17 +107,38 @@ fun LibraryScreen(
     val isVerifyingStorage by viewModel.isVerifyingStorage.collectAsStateWithLifecycle()
     val thumbnailRegenResult by viewModel.thumbnailRegenResult.collectAsStateWithLifecycle()
     val isRegeneratingThumbnails by viewModel.isRegeneratingThumbnails.collectAsStateWithLifecycle()
+    val selectedItemIds by viewModel.selectedItemIds.collectAsStateWithLifecycle()
+    val isSelectionMode by viewModel.isSelectionMode.collectAsStateWithLifecycle()
+    val libraryFeedback by viewModel.libraryFeedback.collectAsStateWithLifecycle()
 
     var playingItem by remember { mutableStateOf<LibraryItem?>(null) }
     var playingHeaders by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var playingPlaylist by remember { mutableStateOf<List<LibraryItem>>(emptyList()) }
     var playingIsRemoteStream by remember { mutableStateOf(false) }
     var selectedPlaylistFilter by remember { mutableStateOf("Todas") }
+    var showDeleteConfirmation by remember { mutableStateOf(false) }
+    var showAddToPlaylistDialog by remember { mutableStateOf(false) }
+    var showExportDialog by remember { mutableStateOf(false) }
+    var playlistNameInput by remember { mutableStateOf("") }
+    var exportName by remember { mutableStateOf("Plexoh") }
+    var exportAsM3u8 by remember { mutableStateOf(true) }
 
     val context = LocalContext.current
     val activity = context as? FragmentActivity
     val snackbarHostState = remember { SnackbarHostState() }
     val uiScope = rememberCoroutineScope()
+    val activityCoordinator = LocalActivityCoordinator.current
+
+    val exportTxtLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri ->
+        if (uri != null) viewModel.exportSelectedToUri(context, uri, exportName, asM3u8 = false)
+    }
+    val exportM3u8Launcher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/x-mpegurl")
+    ) { uri ->
+        if (uri != null) viewModel.exportSelectedToUri(context, uri, exportName, asM3u8 = true)
+    }
 
     LaunchedEffect(initialTab) {
         if (initialTab != LibraryFilterTab.ALL) {
@@ -132,7 +163,14 @@ fun LibraryScreen(
             res.failedCount > 0 -> "Revisados ${res.scannedCount} videos; ${res.failedCount} sin regenerar."
             else -> "Todas las miniaturas (${res.skippedValidCount}) están correctas."
         }
+
         snackbarHostState.showSnackbar(message)
+    }
+
+    LaunchedEffect(libraryFeedback) {
+        val message = libraryFeedback ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(message)
+        viewModel.clearLibraryFeedback()
     }
 
     if (isLocked) {
@@ -187,6 +225,19 @@ fun LibraryScreen(
             LibrarySortOrder.SIZE_DESC -> list.sortedByDescending { it.sizeBytes }
             LibrarySortOrder.DURATION_DESC -> list.sortedByDescending { it.durationSeconds }
         }
+    }
+
+    val selectableVideoIds = remember(filteredCompleted) {
+        filteredCompleted.filter(LibraryFilterHelpers::isVideoItem).map { it.id }
+    }
+
+    fun requestCast(item: LibraryItem) {
+        val url = item.filePath.trim().ifBlank { item.sourceUrl }
+        activityCoordinator?.requestScreencast(
+            streamUrl = url,
+            title = item.title,
+            mimeType = MediaMimeResolver.inferMimeType(url, item.resolutionOrCodec) ?: "video/mp4"
+        )
     }
 
     val distinctPlaylists = remember(watchLaterItems) {
@@ -283,7 +334,50 @@ fun LibraryScreen(
 
     Scaffold(
         containerColor = PlexohColors.Background,
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        bottomBar = {
+            if (isSelectionMode && selectedItemIds.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(PlexohColors.SurfaceCard)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "${selectedItemIds.size} seleccionados",
+                        color = PlexohColors.ElectricCyan,
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                    OutlinedButton(
+                        onClick = { showDeleteConfirmation = true },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Rounded.Delete, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Eliminar")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            playlistNameInput = "Ver Después"
+                            showAddToPlaylistDialog = true
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Rounded.PlaylistAdd, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Lista")
+                    }
+                    OutlinedButton(
+                        onClick = { showExportDialog = true },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Exportar")
+                    }
+                }
+            }
+        }
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -309,6 +403,29 @@ fun LibraryScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        if (selectedTab != LibraryFilterTab.WATCH_LATER &&
+                            selectedTab != LibraryFilterTab.DOWNLOADING &&
+                            selectableVideoIds.isNotEmpty()
+                        ) {
+                            OutlinedButton(
+                                onClick = { viewModel.setSelectionMode(!isSelectionMode) },
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Text(if (isSelectionMode) "Cancelar selección" else "Seleccionar")
+                            }
+                            if (isSelectionMode) {
+                                OutlinedButton(
+                                    onClick = { viewModel.toggleSelectAll(selectableVideoIds) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Icon(Icons.Rounded.SelectAll, null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Todo")
+                                }
+                            }
+                        }
                         OutlinedButton(
                             onClick = { viewModel.verifyStorage(pruneMissing = false) },
                             enabled = !isVerifyingStorage,
@@ -638,7 +755,21 @@ fun LibraryScreen(
                                 items(filteredCompleted, key = { "completed_wide_${it.id}" }) { item ->
                                     LibraryItemCard(
                                         item = item,
-                                        onClick = { launchCompletedPlayback(item) }
+                                        onClick = {
+                                            if (isSelectionMode && LibraryFilterHelpers.isVideoItem(item)) {
+                                                viewModel.toggleItemSelection(item.id)
+                                            } else {
+                                                launchCompletedPlayback(item)
+                                            }
+                                        },
+                                        onLongClick = {
+                                            if (LibraryFilterHelpers.isVideoItem(item)) {
+                                                viewModel.toggleItemSelection(item.id)
+                                            }
+                                        },
+                                        onCast = { requestCast(item) },
+                                        selectionMode = isSelectionMode && LibraryFilterHelpers.isVideoItem(item),
+                                        selected = item.id in selectedItemIds
                                     )
                                 }
                             }
@@ -711,7 +842,21 @@ fun LibraryScreen(
                             items(filteredCompleted, key = { "completed_${it.id}" }) { item ->
                                 LibraryItemCard(
                                     item = item,
-                                    onClick = { launchCompletedPlayback(item) }
+                                    onClick = {
+                                        if (isSelectionMode && LibraryFilterHelpers.isVideoItem(item)) {
+                                            viewModel.toggleItemSelection(item.id)
+                                        } else {
+                                            launchCompletedPlayback(item)
+                                        }
+                                    },
+                                    onLongClick = {
+                                        if (LibraryFilterHelpers.isVideoItem(item)) {
+                                            viewModel.toggleItemSelection(item.id)
+                                        }
+                                    },
+                                    onCast = { requestCast(item) },
+                                    selectionMode = isSelectionMode && LibraryFilterHelpers.isVideoItem(item),
+                                    selected = item.id in selectedItemIds
                                 )
                             }
                         }
@@ -730,6 +875,125 @@ fun LibraryScreen(
             allowExternalShare = !playingIsRemoteStream,
             onDismiss = { playingItem = null },
             onError = { msg -> uiScope.launch { snackbarHostState.showSnackbar(msg) } }
+        )
+    }
+
+    if (showDeleteConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirmation = false },
+            title = { Text("Eliminar archivos") },
+            text = {
+                Text("Se eliminarán ${selectedItemIds.size} archivo(s) y sus entradas de la Biblioteca. Esta acción no se puede deshacer.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteConfirmation = false
+                        viewModel.deleteSelectedItems()
+                    }
+                ) {
+                    Text("Eliminar", color = PlexohColors.Error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirmation = false }) {
+                    Text("Cancelar")
+                }
+            }
+        )
+    }
+
+    if (showAddToPlaylistDialog) {
+        AlertDialog(
+            onDismissRequest = { showAddToPlaylistDialog = false },
+            title = { Text("Agregar a lista") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Los videos seguirán en la Biblioteca.")
+                    OutlinedTextField(
+                        value = playlistNameInput,
+                        onValueChange = { playlistNameInput = it },
+                        singleLine = true,
+                        label = { Text("Nombre de la lista") }
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        distinctPlaylists.drop(1).forEach { name ->
+                            FilterChip(
+                                selected = playlistNameInput == name,
+                                onClick = { playlistNameInput = name },
+                                label = { Text(name) }
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = playlistNameInput.isNotBlank(),
+                    onClick = {
+                        viewModel.saveSelectedToPlaylist(playlistNameInput)
+                        showAddToPlaylistDialog = false
+                    }
+                ) {
+                    Text("Agregar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddToPlaylistDialog = false }) {
+                    Text("Cancelar")
+                }
+            }
+        )
+    }
+
+    if (showExportDialog) {
+        AlertDialog(
+            onDismissRequest = { showExportDialog = false },
+            title = { Text("Exportar lista") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = exportName,
+                        onValueChange = { exportName = it },
+                        singleLine = true,
+                        label = { Text("Nombre del archivo") }
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        FilterChip(
+                            selected = exportAsM3u8,
+                            onClick = { exportAsM3u8 = true },
+                            label = { Text(".m3u8") }
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        FilterChip(
+                            selected = !exportAsM3u8,
+                            onClick = { exportAsM3u8 = false },
+                            label = { Text(".txt") }
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = exportName.isNotBlank(),
+                    onClick = {
+                        val fileName = exportName.trim().replace(Regex("""[\\/:*?"<>|]"""), "_")
+                        showExportDialog = false
+                        if (exportAsM3u8) {
+                            exportM3u8Launcher.launch("$fileName.m3u8")
+                        } else {
+                            exportTxtLauncher.launch("$fileName.txt")
+                        }
+                    }
+                ) {
+                    Text("Elegir ubicación")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExportDialog = false }) {
+                    Text("Cancelar")
+                }
+            }
         )
     }
 }

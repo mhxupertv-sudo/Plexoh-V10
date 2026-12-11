@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Cookie
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Download
@@ -336,6 +337,32 @@ fun SettingsScreen(
                                 TextButton(onClick = viewModel::clearCookies) {
                                     Text("Eliminar cookies", color = PlexohColors.Error)
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item(key = "section_cast") {
+                SettingsSectionHeader(Icons.Rounded.Cast, "Transmitir a TV")
+                Spacer(modifier = Modifier.height(8.dp))
+                SettingsCard {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "El selector prioriza el protocolo elegido y muestra los dispositivos compatibles disponibles en la red local.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = PlexohColors.TextSecondary
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CastProtocolPreference.entries.forEach { preference ->
+                                SettingsChip(
+                                    selected = settings.castProtocolPreference == preference,
+                                    label = preference.label,
+                                    onClick = { viewModel.setCastProtocolPreference(preference) }
+                                )
                             }
                         }
                     }

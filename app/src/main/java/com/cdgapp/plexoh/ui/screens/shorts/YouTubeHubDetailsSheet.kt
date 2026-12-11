@@ -60,7 +60,7 @@ fun YouTubeHubDetailsSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = PlexohColors.SurfaceCard,
-        contentColor = Color.White
+        contentColor = MaterialTheme.colorScheme.onSurface
     ) {
         Column(
             modifier = Modifier
@@ -78,7 +78,7 @@ fun YouTubeHubDetailsSheet(
                     Text(
                         text = item.title,
                         style = MaterialTheme.typography.titleMedium,
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -102,7 +102,7 @@ fun YouTubeHubDetailsSheet(
                         contentColor = if (isFollowingChannel) {
                             PlexohColors.OnCyan
                         } else {
-                            Color.White
+                            MaterialTheme.colorScheme.onSurface
                         }
                     )
                 ) {
@@ -115,7 +115,11 @@ fun YouTubeHubDetailsSheet(
                     Text(if (isFollowingChannel) "Siguiendo" else "Seguir")
                 }
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Cerrar", tint = Color.White)
+                    Icon(
+                        Icons.Rounded.Close,
+                        contentDescription = "Cerrar",
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
                 }
             }
 
@@ -202,7 +206,7 @@ fun YouTubeHubDetailsSheet(
                                         Text(
                                             text = chapter.title,
                                             style = MaterialTheme.typography.bodyMedium,
-                                            color = Color.White,
+                                            color = MaterialTheme.colorScheme.onSurface,
                                             modifier = Modifier.weight(1f),
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
@@ -249,7 +253,7 @@ fun YouTubeHubDetailsSheet(
                                 text = sources?.description?.takeIf { it.isNotBlank() }
                                     ?: if (sources == null) "Cargando descripción..." else "Sin descripción disponible",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = Color.White.copy(alpha = 0.9f)
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f)
                             )
                         }
 
@@ -260,7 +264,7 @@ fun YouTubeHubDetailsSheet(
                         ) {
                             Icon(Icons.Rounded.OpenInNew, contentDescription = null, tint = PlexohColors.ElectricCyan)
                             Spacer(Modifier.width(8.dp))
-                            Text("Abrir en YouTube", color = Color.White)
+                            Text("Abrir en YouTube", color = MaterialTheme.colorScheme.onSurface)
                         }
                         Spacer(Modifier.height(12.dp))
                     }
@@ -345,7 +349,11 @@ private fun StatBadge(
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Icon(icon, contentDescription = null, tint = PlexohColors.ElectricCyan, modifier = Modifier.size(15.dp))
-            Text(text, style = MaterialTheme.typography.labelMedium, color = Color.White)
+            Text(
+                text,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
         }
     }
 }
@@ -392,7 +400,7 @@ private fun CommentCard(comment: YouTubeCommentItem) {
                     Text(
                         comment.author,
                         style = MaterialTheme.typography.labelMedium,
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -411,7 +419,7 @@ private fun CommentCard(comment: YouTubeCommentItem) {
                 Text(
                     comment.text,
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.9f)
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f)
                 )
                 comment.likeCountText?.let { likes ->
                     Row(

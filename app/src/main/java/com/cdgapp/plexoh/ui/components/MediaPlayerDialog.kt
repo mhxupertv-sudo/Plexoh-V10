@@ -69,6 +69,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -141,7 +142,19 @@ fun MediaPlayerDialog(
     onCastClick: ((LibraryItem) -> Unit)? = null
 ) {
     val coordinator = LocalActivityCoordinator.current ?: return
-    val request = remember(item, headers, playlist, allowExternalShare, onCastClick) {
+    val castAction: (LibraryItem) -> Unit = onCastClick ?: { selectedItem ->
+        val streamUrl = selectedItem.filePath.trim().ifBlank { selectedItem.sourceUrl }
+        coordinator.requestScreencast(
+            streamUrl = streamUrl,
+            title = selectedItem.title,
+            mimeType = MediaMimeResolver.inferMimeType(
+                streamUrl,
+                selectedItem.resolutionOrCodec
+            ) ?: "video/mp4",
+            headers = headers
+        )
+    }
+    val request = remember(item, headers, playlist, allowExternalShare, castAction) {
         ActiveVideoRequest(
             item = item,
             headers = headers,
@@ -149,7 +162,7 @@ fun MediaPlayerDialog(
             allowExternalShare = allowExternalShare,
             onDismiss = onDismiss,
             onError = onError,
-            onCastClick = onCastClick
+            onCastClick = castAction
         )
     }
 
@@ -245,29 +258,34 @@ fun PlexohVideoPlayerOverlay(
         }
     }
 
-    // Manage adaptive fullscreen orientation & system bars cleanly
-    DisposableEffect(isFullscreen, forceLandscape, isInPipMode, activity) {
-        if (activity != null && isFullscreen && !isInPipMode) {
+    val originalOrientation = remember(activity) {
+        activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    }
+
+    SideEffect {
+        if (activity != null) {
             val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
-            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            controller.hide(WindowInsetsCompat.Type.systemBars())
-            if (forceLandscape) {
-                activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            if (isFullscreen && !isInPipMode) {
+                controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                controller.hide(WindowInsetsCompat.Type.systemBars())
+                activity.requestedOrientation = if (forceLandscape) {
+                    ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                } else {
+                    originalOrientation
+                }
             } else {
-                activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                controller.show(WindowInsetsCompat.Type.systemBars())
+                activity.requestedOrientation = originalOrientation
             }
-        } else if (activity != null) {
-            val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
-            controller.show(WindowInsetsCompat.Type.systemBars())
-            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
+    }
+
+    DisposableEffect(activity, originalOrientation) {
         onDispose {
             if (activity != null) {
-                runCatching {
-                    WindowCompat.getInsetsController(activity.window, activity.window.decorView)
-                        .show(WindowInsetsCompat.Type.systemBars())
-                    activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                }
+                WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+                    .show(WindowInsetsCompat.Type.systemBars())
+                activity.requestedOrientation = originalOrientation
             }
         }
     }

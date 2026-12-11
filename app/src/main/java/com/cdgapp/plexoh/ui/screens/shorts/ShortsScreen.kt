@@ -92,6 +92,7 @@ import com.cdgapp.plexoh.data.local.HeaderJsonCodec
 import com.cdgapp.plexoh.data.local.WatchLaterEntity
 import com.cdgapp.plexoh.data.local.YouTubeHistoryEntity
 import com.cdgapp.plexoh.data.playback.YouTubeHubPlaybackManager
+import com.cdgapp.plexoh.data.playback.MediaMimeResolver
 import com.cdgapp.plexoh.data.preferences.FollowedYouTubeChannel
 import com.cdgapp.plexoh.data.preferences.YouTubeHubQuality
 import com.cdgapp.plexoh.data.preferences.YouTubeHubTab
@@ -971,6 +972,27 @@ fun ShortsScreen(
                                         viewModel.enrichAudioTracksAndVariants(item.sourceUrl)
                                     },
                                     onOpenOptions = { optionsTarget = item },
+                                    onCast = {
+                                        val castUrl = pageVariant?.videoUrl ?: pageSources?.videoUrl
+                                        val pageCanCast = pageSources != null &&
+                                            pageVariant != null &&
+                                            !pageSources.videoOnly &&
+                                            !pageVariant.videoOnly &&
+                                            (pageAudioTrack == null || pageAudioTrack.isOriginal)
+                                        if (castUrl != null && pageCanCast) {
+                                            activityCoordinator?.requestScreencast(
+                                                streamUrl = castUrl,
+                                                title = item.title,
+                                                mimeType = pageVariant?.mimeType
+                                                    ?: MediaMimeResolver.inferMimeType(castUrl)
+                                                    ?: "video/mp4"
+                                            )
+                                        } else {
+                                            viewModel.notifyMessage(
+                                                "Este stream no tiene una pista de audio compatible para transmitir."
+                                            )
+                                        }
+                                    },
                                     onHoldSpeedChange = { boosted ->
                                         isHoldSpeedBoost = boosted
                                         viewModel.setTemporarySpeedBoost(boosted)
@@ -1771,6 +1793,24 @@ private fun VideoPlaybackContent(
     var speedMenuExpanded by remember(item.sourceUrl) { mutableStateOf(false) }
     var audioMenuExpanded by remember(item.sourceUrl) { mutableStateOf(false) }
     var subtitleMenuExpanded by remember(item.sourceUrl) { mutableStateOf(false) }
+    val activityCoordinator = LocalActivityCoordinator.current
+    val castUrl = selectedVariant?.videoUrl ?: sources?.videoUrl
+    val canCast = sources != null &&
+        castUrl != null &&
+        !(selectedVariant?.videoOnly ?: sources.videoOnly) &&
+        (activeAudioTrack == null || activeAudioTrack.isOriginal)
+    val castSelectedVideo = {
+        val url = castUrl
+        if (canCast && url != null) {
+            activityCoordinator?.requestScreencast(
+                streamUrl = url,
+                title = item.title,
+                mimeType = selectedVariant?.mimeType
+                    ?: MediaMimeResolver.inferMimeType(url)
+                    ?: "video/mp4"
+            )
+        }
+    }
     val related = remember(items, item, sources) {
         val fromStream = sources?.relatedItems.orEmpty()
             .filterNot { it.sourceUrl == item.sourceUrl }
@@ -1859,6 +1899,12 @@ private fun VideoPlaybackContent(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
+                        IconButton(
+                            onClick = castSelectedVideo,
+                            enabled = canCast
+                        ) {
+                            Icon(Icons.Rounded.Cast, "Transmitir a TV", tint = PlexohColors.ElectricCyan)
+                        }
                         IconButton(onClick = onOpenOptions) {
                             Icon(Icons.Rounded.Tune, "Opciones de reproducción", tint = Color.White)
                         }
@@ -1919,6 +1965,12 @@ private fun VideoPlaybackContent(
             )
             IconButton(onClick = onOpenOptions) {
                 Icon(Icons.Rounded.Tune, "Opciones", tint = PlexohColors.ElectricCyan)
+            }
+            IconButton(
+                onClick = castSelectedVideo,
+                enabled = canCast
+            ) {
+                Icon(Icons.Rounded.Cast, "Transmitir a TV", tint = PlexohColors.ElectricCyan)
             }
         }
 
@@ -2473,6 +2525,7 @@ private fun ShortPageContent(
     onSelectAudioTrack: (YouTubeAudioTrack) -> Unit,
     onEnrichSources: () -> Unit,
     onOpenOptions: () -> Unit,
+    onCast: () -> Unit,
     onHoldSpeedChange: (Boolean) -> Unit,
     onSeekTo: (Long) -> Unit,
     onRetry: () -> Unit,
@@ -2493,6 +2546,10 @@ private fun ShortPageContent(
     } else {
         AspectRatioFrameLayout.RESIZE_MODE_ZOOM
     }
+    val canCastCurrentShort = isCurrentPage &&
+        resolvedSources != null &&
+        !(activeVariant?.videoOnly ?: resolvedSources.videoOnly) &&
+        (activeAudioTrack == null || activeAudioTrack.isOriginal)
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (isCurrentPage && resolvedSources != null) {
@@ -2965,6 +3022,12 @@ private fun ShortPageContent(
                             onClick = onOpenOptions,
                             highlighted = (resolvedSources?.availableAudioTracks?.size ?: 0) > 1
                         )
+                        ShortActionButton(
+                            icon = Icons.Rounded.Cast,
+                            label = "TV",
+                            onClick = onCast,
+                            enabled = canCastCurrentShort
+                        )
                         if (allowPictureInPicture) {
                             ShortActionButton(
                                 icon = Icons.Rounded.PictureInPictureAlt,
@@ -3176,7 +3239,8 @@ private fun ShortActionButton(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
     highlighted: Boolean = false,
-    iconTintOverride: Color? = null
+    iconTintOverride: Color? = null,
+    enabled: Boolean = true
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -3190,10 +3254,11 @@ private fun ShortActionButton(
                     if (highlighted) {
                         Color(0xFFAEEA00).copy(alpha = 0.90f)
                     } else {
-                        Color.White.copy(alpha = 0.15f)
+                        Color.White.copy(alpha = if (enabled) 0.15f else 0.06f)
                     }
                 )
                 .combinedClickable(
+                    enabled = enabled,
                     role = Role.Button,
                     onClick = onClick,
                     onLongClick = onLongClick
@@ -3203,14 +3268,14 @@ private fun ShortActionButton(
             Icon(
                 icon,
                 contentDescription = label,
-                tint = iconTintOverride ?: if (highlighted) Color(0xFF08141A) else Color.White,
+                tint = iconTintOverride ?: if (highlighted) Color(0xFF08141A) else Color.White.copy(alpha = if (enabled) 1f else 0.4f),
                 modifier = Modifier.size(22.dp)
             )
         }
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = Color.White,
+            color = Color.White.copy(alpha = if (enabled) 1f else 0.45f),
             fontSize = 11.sp
         )
     }

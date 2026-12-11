@@ -36,11 +36,14 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.cdgapp.plexoh.domain.model.*
+import com.cdgapp.plexoh.data.playback.MediaMimeResolver
 import com.cdgapp.plexoh.ui.components.MediaPlayerDialog
 import com.cdgapp.plexoh.ui.components.QualitySelectorSheet
 import com.cdgapp.plexoh.ui.components.SnifferFilterSheet
 import com.cdgapp.plexoh.ui.theme.PlexohColors
+import com.cdgapp.plexoh.ui.state.LocalActivityCoordinator
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,7 +59,29 @@ fun SnifferScreen(
 
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
+    val activityCoordinator = LocalActivityCoordinator.current
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    fun requestCast(stream: DetectedStream) {
+        if (stream.pairedAudioUrl != null) {
+            scope.launch {
+                snackbarHostState.showSnackbar(
+                    "Este video requiere combinar una pista de audio separada antes de transmitir."
+                )
+            }
+            return
+        }
+        activityCoordinator?.requestScreencast(
+            streamUrl = stream.url,
+            title = stream.title,
+            mimeType = MediaMimeResolver.inferMimeType(
+                stream.url,
+                stream.protocol.displayBadge
+            ) ?: "video/mp4",
+            headers = stream.headers
+        )
+    }
     
     var showShortsOnly by remember { mutableStateOf(false) }
     val visibleGroups = remember(groupedStreams, showShortsOnly) {
@@ -249,6 +274,12 @@ fun SnifferScreen(
                                         viewModel.notifyCopied()
                                     },
                                     onSaveWatchLater = { viewModel.openPlaylistDialogForSingle(group.variants.first()) },
+                                    onCast = {
+                                        requestCast(
+                                            group.variants.firstOrNull { it.pairedAudioUrl == null }
+                                                ?: group.variants.first()
+                                        )
+                                    },
                                     onDownload = { viewModel.downloadBestVariant(group) },
                                     onSelectQuality = { viewModel.openDownloadSheet(group.variants.first()) }
                                 )
@@ -271,6 +302,12 @@ fun SnifferScreen(
                                         viewModel.notifyCopied()
                                     },
                                     onSaveWatchLater = { viewModel.openPlaylistDialogForSingle(group.variants.first()) },
+                                    onCast = {
+                                        requestCast(
+                                            group.variants.firstOrNull { it.pairedAudioUrl == null }
+                                                ?: group.variants.first()
+                                        )
+                                    },
                                     onDownload = { viewModel.downloadBestVariant(group) },
                                     onSelectQuality = { viewModel.openDownloadSheet(group.variants.first()) }
                                 )
@@ -343,6 +380,7 @@ private fun ResourceGroupCard(
     onPreview: () -> Unit,
     onCopy: () -> Unit,
     onSaveWatchLater: () -> Unit,
+    onCast: () -> Unit,
     onDownload: () -> Unit,
     onSelectQuality: () -> Unit
 ) {
@@ -432,7 +470,7 @@ private fun ResourceGroupCard(
                     }
                     group.durationSeconds?.takeIf { it > 0L }?.let { secs ->
                         Surface(
-                            color = Color.Black.copy(alpha = 0.78f),
+                            color = MaterialTheme.colorScheme.inverseSurface,
                             shape = RoundedCornerShape(4.dp),
                             modifier = Modifier
                                 .align(Alignment.BottomEnd)
@@ -441,7 +479,7 @@ private fun ResourceGroupCard(
                             Text(
                                 text = formatDurationBadge(secs),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.inverseOnSurface,
                                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                             )
                         }
@@ -487,6 +525,11 @@ private fun ResourceGroupCard(
                 }
                 IconButton(onClick = onSaveWatchLater) {
                     Icon(Icons.Rounded.BookmarkAdd, "Guardar", tint = PlexohColors.TextPrimary)
+                }
+                if (!group.isAudioOnly && !group.isImage) {
+                    IconButton(onClick = onCast) {
+                        Icon(Icons.Rounded.Cast, "Transmitir a TV", tint = PlexohColors.ElectricCyan)
+                    }
                 }
                 IconButton(onClick = onCopy) {
                     Icon(Icons.Rounded.ContentCopy, "Copiar enlace", tint = PlexohColors.TextSecondary, modifier = Modifier.size(20.dp))

@@ -22,6 +22,7 @@ fragment = "1.8.5"
 junit = "4.13.2"
 coil = "2.7.0"
 libvlc = "3.6.5"
+googleCast = "21.5.0"
 detekt = "1.23.8"
 gradleDoctor = "0.10.0"
 dependencyAnalysis = "2.19.0"
@@ -75,6 +76,7 @@ desugar-jdk-libs-nio = { group = "com.android.tools", name = "desugar_jdk_libs_n
 
 coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coil" }
 libvlc-all = { group = "org.videolan.android", name = "libvlc-all", version.ref = "libvlc" }
+google-cast-framework = { group = "com.google.android.gms", name = "play-services-cast-framework", version.ref = "googleCast" }
 
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }

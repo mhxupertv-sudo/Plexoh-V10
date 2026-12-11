@@ -108,3 +108,14 @@ sealed interface ScreencastState {
     data class Connected(val deviceName: String) : ScreencastState
     data class Error(val message: String) : ScreencastState
 }
+
+enum class ScreencastProtocol {
+    CHROMECAST,
+    DLNA
+}
+
+data class ScreencastDevice(
+    val id: String,
+    val name: String,
+    val protocol: ScreencastProtocol
+)
