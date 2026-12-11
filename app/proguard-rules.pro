@@ -11,10 +11,13 @@
 -keep class com.google.protobuf.** { *; }
 -dontwarn com.google.protobuf.**
 
-# youtubedl-android & FFmpeg
--keep class com.yausername.youtubedl_android.** { *; }
--keep class com.yausername.ffmpeg.** { *; }
+# youtubedl-android, FFmpeg y dependencias internas (Apache Commons)
+-keep class com.yausername.** { *; }
 -dontwarn com.yausername.**
+-keep class org.apache.commons.io.** { *; }
+-dontwarn org.apache.commons.io.**
+-keep class org.apache.commons.compress.** { *; }
+-dontwarn org.apache.commons.compress.**
 
 # Media3 / ExoPlayer
 -keep class androidx.media3.** { *; }
