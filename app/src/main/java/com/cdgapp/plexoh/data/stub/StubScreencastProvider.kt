@@ -17,7 +17,7 @@ class StubScreencastProvider @Inject constructor() : ScreencastProvider {
     private val _castState = MutableStateFlow<ScreencastState>(ScreencastState.Disabled)
     override val castState: StateFlow<ScreencastState> = _castState.asStateFlow()
     override val discoveredDlnaDevices: StateFlow<List<ScreencastDevice>> =
-        MutableStateFlow(emptyList()).asStateFlow()
+        MutableStateFlow<List<ScreencastDevice>>(emptyList()).asStateFlow()
 
     override suspend fun startDiscovery(): Result<Unit> =
         Result.failure(UnsupportedOperationException("Screencast estará disponible próximamente"))

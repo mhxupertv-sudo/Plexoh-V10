@@ -80,6 +80,8 @@ class GoogleDlnaScreencastProvider @Inject constructor(
         override fun onSessionResumeFailed(session: CastSession, error: Int) {
             _castState.value = ScreencastState.Error("No se pudo reanudar Chromecast (código $error)")
         }
+
+        override fun onSessionSuspended(session: CastSession, reason: Int) = Unit
     }
 
     override suspend fun startDiscovery(): Result<Unit> = withContext(Dispatchers.IO) {

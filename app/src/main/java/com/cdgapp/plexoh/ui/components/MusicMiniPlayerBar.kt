@@ -171,6 +171,8 @@ private fun MusicMiniSeekBar(
     } else {
         0f
     }
+    val trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f)
+    val bufferedTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.58f)
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -196,12 +198,12 @@ private fun MusicMiniSeekBar(
             ) {
                 val radius = CornerRadius(size.height / 2f, size.height / 2f)
                 drawRoundRect(
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f),
+                    color = trackColor,
                     cornerRadius = radius
                 )
                 if (bufferedFraction > 0f) {
                     drawRoundRect(
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.58f),
+                        color = bufferedTrackColor,
                         size = Size(width = size.width * bufferedFraction, height = size.height),
                         cornerRadius = radius
                     )
